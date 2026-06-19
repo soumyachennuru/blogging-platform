@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blogging Platform</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#f4f6f9;
+}
+
+header{
+    background:#0077cc;
+    color:white;
+    text-align:center;
+    padding:15px;
+}
+
+.container{
+    width:90%;
+    max-width:1000px;
+    margin:20px auto;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    margin-bottom:20px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+input,textarea{
+    width:100%;
+    padding:10px;
+    margin:8px 0;
+    border:1px solid #ccc;
+    border-radius:5px;
+}
+
+button{
+    background:#0077cc;
+    color:white;
+    border:none;
+    padding:10px 15px;
+    border-radius:5px;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#005fa3;
+}
+
+.post{
+    border:1px solid #ddd;
+    padding:15px;
+    margin-top:15px;
+    border-radius:8px;
+}
+
+.post h3{
+    margin-bottom:10px;
+}
+
+.comment{
+    background:#f2f2f2;
+    padding:8px;
+    margin-top:5px;
+    border-radius:5px;
+}
+
+.hidden{
+    display:none;
+}
+
+.actions button{
+    margin-right:10px;
+    margin-top:10px;
+}
+
+.logout{
+    float:right;
+    background:red;
+}
+
+@media(max-width:768px){
+    .container{
+        width:95%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>Blogging Platform</h1>
+<button class="logout hidden" id="logoutBtn">Logout</button>
+</header>
+
+<div class="container">
+
+<!-- Authentication -->
+<div class="card" id="authSection">
+<h2>Register</h2>
+<input type="text" id="regUser" placeholder="Username">
+<input type="password" id="regPass" placeholder="Password">
+<button onclick="register()">Register</button>
+
+<hr style="margin:20px 0">
+
+<h2>Login</h2>
+<input type="text" id="loginUser" placeholder="Username">
+<input type="password" id="loginPass" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- Blog Section -->
+<div id="blogSection" class="hidden">
+
+<div class="card">
+<h2>Create Blog Post</h2>
+<input type="text" id="postTitle" placeholder="Post Title">
+<textarea id="postContent" rows="5" placeholder="Write your blog..."></textarea>
+<button onclick="createPost()">Publish Post</button>
+</div>
+
+<div id="postsContainer"></div>
+
+</div>
+
+</div>
+
+<script>
+
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let posts = JSON.parse(localStorage.getItem("posts")) || [];
+let currentUser = localStorage.getItem("currentUser");
+
+function saveData(){
+    localStorage.setItem("users",JSON.stringify(users));
+    localStorage.setItem("posts",JSON.stringify(posts));
+}
+
+function register(){
+    let username=document.getElementById("regUser").value;
+    let password=document.getElementById("regPass").value;
+
+    if(username==="" || password===""){
+        alert("Fill all fields");
+        return;
+    }
+
+    users.push({username,password});
+    saveData();
+
+    alert("Registration Successful");
+}
+
+function login(){
+
+    let username=document.getElementById("loginUser").value;
+    let password=document.getElementById("loginPass").value;
+
+    let user=users.find(
+    u=>u.username===username && u.password===password);
+
+    if(user){
+        currentUser=username;
+        localStorage.setItem("currentUser",username);
+
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("blogSection").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+
+        displayPosts();
+    }
+    else{
+        alert("Invalid Credentials");
+    }
+}
+
+function logout(){
+    localStorage.removeItem("currentUser");
+    location.reload();
+}
+
+document.getElementById("logoutBtn").onclick=logout;
+
+if(currentUser){
+    document.getElementById("authSection").classList.add("hidden");
+    document.getElementById("blogSection").classList.remove("hidden");
+    document.getElementById("logoutBtn").classList.remove("hidden");
+    displayPosts();
+}
+
+function createPost(){
+
+    let title=document.getElementById("postTitle").value;
+    let content=document.getElementById("postContent").value;
+
+    if(title==="" || content===""){
+        alert("Enter title and content");
+        return;
+    }
+
+    posts.unshift({
+        id:Date.now(),
+        author:currentUser,
+        title,
+        content,
+        comments:[]
+    });
+
+    saveData();
+    displayPosts();
+
+    document.getElementById("postTitle").value="";
+    document.getElementById("postContent").value="";
+}
+
+function displayPosts(){
+
+    let container=document.getElementById("postsContainer");
+    container.innerHTML="";
+
+    posts.forEach(post=>{
+
+        let commentsHTML="";
+
+        post.comments.forEach(c=>{
+            commentsHTML+=`
+            <div class="comment">
+                <strong>${c.user}</strong>: ${c.text}
+            </div>`;
+        });
+
+        let buttons="";
+
+        if(post.author===currentUser){
+            buttons=`
+            <div class="actions">
+                <button onclick="editPost(${post.id})">Edit</button>
+                <button onclick="deletePost(${post.id})">Delete</button>
+            </div>`;
+        }
+
+        container.innerHTML+=`
+        <div class="post">
+            <h3>${post.title}</h3>
+            <p>${post.content}</p>
+            <small>By ${post.author}</small>
+
+            ${buttons}
+
+            <hr style="margin:10px 0">
+
+            <h4>Comments</h4>
+
+            ${commentsHTML}
+
+            <input type="text" id="comment-${post.id}"
+            placeholder="Write a comment">
+
+            <button onclick="addComment(${post.id})">
+            Add Comment
+            </button>
+
+        </div>`;
+    });
+}
+
+function addComment(id){
+
+    let input=document.getElementById(`comment-${id}`);
+    let text=input.value;
+
+    if(text==="") return;
+
+    let post=posts.find(p=>p.id===id);
+
+    post.comments.push({
+        user:currentUser,
+        text:text
+    });
+
+    saveData();
+    displayPosts();
+}
+
+function deletePost(id){
+
+    posts=posts.filter(p=>p.id!==id);
+
+    saveData();
+    displayPosts();
+}
+
+function editPost(id){
+
+    let post=posts.find(p=>p.id===id);
+
+    let newTitle=prompt("Edit Title",post.title);
+    let newContent=prompt("Edit Content",post.content);
+
+    if(newTitle && newContent){
+        post.title=newTitle;
+        post.content=newContent;
+
+        saveData();
+        displayPosts();
+    }
+}
+</script>
+
+</body>
+</html>
